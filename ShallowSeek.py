@@ -13,6 +13,12 @@ from Q_A import *
 import unicodedata
 import pprint as p
 from PIL import Image, ImageDraw, ImageFont
+"""ANSI颜色：
+   91:红色
+   92:绿色
+   93:黄色
+   94:蓝色
+   96:青色"""
 #定义变量
 crazy_n = 0
 is_crazy = False
@@ -225,8 +231,10 @@ def answer(question):
     if "发疯" in question or "疯狂" in question:
         if not is_crazy:
             is_crazy = True
-            return "如你所愿！我要疯了……哇哩哇哩哇！你好！我是疯狂戴夫！"
-        return "你说什么?告诉你，我已经疯狂了👾!"
+            char_print("如你所愿！我要疯了……哇哩哇哩哇！你好！我是疯狂戴夫！")
+        else:
+            char_print("你说什么?告诉你，我已经疯狂了👾!")
+        return None
     if "恢复" in question:
         if is_crazy:
             is_crazy = False
@@ -439,7 +447,7 @@ def can_ast(code):
     return True
 
 def save():
-    char_print("\033[94m输入存档名称:")
+    char_print("\033[94m输入存档名称:\033[0m")
     name = input("")
     global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list
     data = {
@@ -460,7 +468,7 @@ def save():
 
 def load():
     global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list
-    char_print("\033[94m输入存档名称:")
+    char_print("\033[94m输入存档名称:\033[0m")
     name = input("")
     if os.path.exists(f"{name}.json"):
         with open(f"{name}.json","r",encoding="utf-8") as file:
@@ -474,7 +482,6 @@ def load():
             say_list = data.get("say_list",say_list)
         clear = "cls" if os.name == "nt" else "clear"
         subprocess.run(clear,shell=True)
-        char_print("\033[93m正在同步...\033[0m\n")
         for i in say_list:
             third = i[2] if len(i) > 2 else None
             if len(i) > 3 and i[3]:
@@ -733,8 +740,7 @@ def run():
             record(t,f"版本号-{v}","94")
             continue
         if t == "n":
-            clear = "cls" if os.name == "nt" else "clear"
-            subprocess.run(clear,shell=True)
+            char_print(f"\033[93m{'-'*6}以下为新对话{'-'*6}\033[0m\n")
             init()
             char_print("\033[94m已开启新对话!\033[0m\n")
             continue
