@@ -23,8 +23,8 @@ from PIL import Image, ImageDraw, ImageFont
 #定义变量
 crazy_n = 0
 is_crazy = False
-v = 1.8
-date = "2026-12-12"
+v = 1.7
+date = "2025-12-12"
 last_say = []
 say_list = []
 allowed = (ast.Expression, #表示算式
@@ -197,7 +197,7 @@ def think_over():
     print('\r               ', end = '\r')
 
 def check_version():
-    char_print("\033[94m🤖:正在检查中……🔍\033[0m")
+    char_print("\033[94m🤖:正在检查中……🔍\n\033[0m")
     url = "https://shallowseek.netlify.app/version"
     can_update = False
     response = requests.get(url)
