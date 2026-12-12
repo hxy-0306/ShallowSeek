@@ -7,8 +7,9 @@ import time
 import json
 import shutil
 import random
-import subprocess
 import builtins
+import requests
+import subprocess
 from Q_A import * 
 import unicodedata
 import pprint as p
@@ -22,7 +23,8 @@ from PIL import Image, ImageDraw, ImageFont
 #定义变量
 crazy_n = 0
 is_crazy = False
-v = 1.7
+v = 1.8
+date = "2026-12-12"
 last_say = []
 say_list = []
 allowed = (ast.Expression, #表示算式
@@ -194,6 +196,33 @@ def think_over():
         time.sleep(0.4)
     print('\r               ', end = '\r')
 
+def check_version():
+    char_print("\033[94m🤖:正在检查中……🔍\033[0m")
+    url = "https://shallowseek.netlify.app/version"
+    can_update = False
+    response = requests.get(url)
+    if response.status_code == 200:
+        try:
+            c_date = json.loads(response.text)
+            date_list = c_date["date"].split("-")
+            this_date_list = date.split("-")
+            if float(c_date["version"]) > v:
+                can_update = True
+            elif int(date_list[0]) > int(this_date_list[0]):
+                can_update = True
+            elif int(date_list[1]) > int(this_date_list[1]):
+                can_update = True
+            elif int(date_list[2]) > int(this_date_list[2]):
+                can_update = True
+            if can_update:
+                char_print("\033[92m🤖:有可用更新，请前往 https://shallowseek.netlify.app 更新😊\n\033[0m")
+            else:
+                char_print("\033[94m🤖:暂无可用更新😅\n\033[0m")
+        except:
+            char_print("\033[91m🤖:访问失败，请稍后重试❌\033[0m\n")
+    else:
+        char_print("\033[91m🤖:访问失败，请稍后重试❌\033[0m\n")
+
 def answer(question):
     '''shallowseek的主要回答函数'''
     global is_crazy
@@ -229,17 +258,21 @@ def answer(question):
             record_game(question,"（小游戏）",end_capture())
         return None
     if "发疯" in question or "疯狂" in question:
+        think_over()
         if not is_crazy:
             is_crazy = True
-            char_print("如你所愿！我要疯了……哇哩哇哩哇！你好！我是疯狂戴夫！")
+            char_print("\033[96m🤖:如你所愿！我要疯了……哇哩哇哩哇！你好！我是疯狂戴夫！\033[0m\n")
         else:
-            char_print("你说什么?告诉你，我已经疯狂了👾!")
+            char_print("\033[96m🤖:你说什么?告诉你，我已经疯狂了👾!\033[0m\n")
         return None
     if "恢复" in question:
+        think_over()
         if is_crazy:
             is_crazy = False
-            return "好!这就恢复正常👋"
-        return "你在说啥?我很正常啊🤔"
+            char_print("\033[94m🤖:好!这就恢复正常👋\033[0m\n")
+        else:
+            char_print("\033[94m🤖:你在说啥?我很正常啊🤔\033[0m\n")
+        return None
     if "生成" in question and ("图片" in question or "照片" in question):
         think_over()
         return make_png()
@@ -258,6 +291,10 @@ def answer(question):
     if "读档" in question or "加载" in question:
         think_over()
         load()
+        return None
+    if "检查" in question:
+        think_over()
+        check_version()
         return None
     c = become_crazy()
     if c == None:
