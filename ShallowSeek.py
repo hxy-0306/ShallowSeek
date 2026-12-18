@@ -58,6 +58,12 @@ class _Tee:
     def __getattr__(self, name):
         return getattr(self._t, name)
 
+#Linux 终端/管道的编码不一定是 UTF-8，直接输出 emoji 会抛 UnicodeEncodeError，这里降级为替换字符
+try:
+    sys.stdout.reconfigure(errors="replace")
+except (AttributeError, ValueError):
+    pass
+
 sys.stdout = _Tee(sys.stdout)
 
 _orig_input = builtins.input
@@ -430,7 +436,7 @@ def virtual_pet(trigger="宠物"):
         f"饱食度:{satiety}/100",
         f"清洁度:{clean}/100",
         f"经验:{exp}/100",
-        f"等级:{grow}{'(已达到食用标准)' if reached_level else ""}",
+        f"等级:{grow}{'(已达到食用标准)' if reached_level else ''}",
         "🐟:你好呀！我叫小鱼！",
         "="*22,
         "(1玩耍,2喂食,3洗澡,exit退出):"if not reached_level else "(1玩耍,2喂食,3洗澡,4油炸,exit退出):",
@@ -440,7 +446,7 @@ def virtual_pet(trigger="宠物"):
     char_print(f"饱食度:{satiety}/100\n")
     char_print(f"清洁度:{clean}/100\n")
     char_print(f"经验:{exp}/100\n")
-    char_print(f"等级:{grow}{'(已达到食用标准)' if reached_level else ""}\n")
+    char_print(f"等级:{grow}{'(已达到食用标准)' if reached_level else ''}\n")
     char_print("\033[93m🐟:你好呀！我叫小鱼！\033[0m\n")
     char_print(f"\033[94m{'='*22}\033[0m\n")
     char_print("\033[94m(1玩耍,2喂食,3洗澡,exit退出):\033[0m"if not reached_level else "\033[94m(1玩耍,2喂食,3洗澡,4油炸,exit退出):\033[0m")
@@ -514,7 +520,7 @@ def virtual_pet(trigger="宠物"):
             f"饱食度:{satiety}/100",
             f"清洁度:{clean}/100",
             f"经验:{exp}/100",
-            f"等级:{grow}{'(已达到食用标准)' if reached_level else ""}",
+            f"等级:{grow}{'(已达到食用标准)' if reached_level else ''}",
             f"🐟:{say}",
             "="*22,
             "(1玩耍,2喂食,3洗澡,exit退出):"if not reached_level else "(1玩耍,2喂食,3洗澡,4油炸,exit退出):",
@@ -524,7 +530,7 @@ def virtual_pet(trigger="宠物"):
         print(f"饱食度:{satiety}/100")
         print(f"清洁度:{clean}/100")
         print(f"经验:{exp}/100")
-        print(f"等级:{grow}{'(已达到食用标准)' if reached_level else ""}")
+        print(f"等级:{grow}{'(已达到食用标准)' if reached_level else ''}")
         print(f"\033[93m🐟:{say}\033[0m")
         print(f"\033[94m{'='*22}\033[0m")
         print("\033[94m(1玩耍,2喂食,3洗澡,exit退出):\033[0m"if not reached_level else "\033[94m(1玩耍,2喂食,3洗澡,4油炸,exit退出):\033[0m",end="",flush=True)
@@ -613,8 +619,12 @@ def load():
             satiety = data.get("satiety",satiety)
             clean = data.get("clean",clean)
             say_list = data.get("say_list",say_list)
-        clear = "cls" if os.name == "nt" else "clear"
-        subprocess.run(clear,shell=True)
+        if os.name == "nt":
+            subprocess.run("cls", shell=True)
+        else:
+            #不依赖外部 clear 命令（精简系统可能没有，且无 TERM 时会报错）
+            sys.stdout.write("\033[2J\033[H")
+            sys.stdout.flush()
         for i in say_list:
             third = i[2] if len(i) > 2 else None
             if len(i) > 3 and i[3]:
