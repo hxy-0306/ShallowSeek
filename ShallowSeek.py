@@ -323,6 +323,11 @@ def answer(question):
     else:
         return c
 
+def resource_path(name):
+    '''返回随程序分发的资源文件路径：PyInstaller 打包后取 _MEIPASS，源码运行取脚本所在目录'''
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
 def make_png():
     '''生成图片函数'''
     print("\033[94m正在生成",end="",flush=True)
@@ -337,10 +342,7 @@ def make_png():
 
         text = """    哈哈哈！开个玩笑！
         这张图片没有任何内容！""" 
-        try:
-            font_path = os.path.join(sys._MEIPASS,"font.ttf")
-        except:
-            font_path = "font.ttf"
+        font_path = resource_path("font.ttf")
         font = ImageFont.truetype(font_path,20)
 
         bbox = draw.textbbox((0, 0), text, font=font)
@@ -350,8 +352,8 @@ def make_png():
 
         img.save('图片.png')
         return f"已生成：图片.png，位置:{path}\\图片.png"
-    except:
-        return "图片生成失败❌"
+    except Exception as e:
+        return f"图片生成失败❌（{type(e).__name__}: {e}）"
 
 def virtual_pet(trigger="宠物"):
     '''电子宠物函数'''
