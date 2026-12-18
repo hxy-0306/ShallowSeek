@@ -23,8 +23,8 @@ from PIL import Image, ImageDraw, ImageFont
 #定义变量
 crazy_n = 0
 is_crazy = False
-v = 1.7
-date = "2025-12-12"
+v = 1.8
+date = "2026-12-12"
 last_say = []
 say_list = []
 allowed = (ast.Expression, #表示算式
@@ -37,6 +37,9 @@ allowed = (ast.Expression, #表示算式
 happy = 50
 satiety = 50
 clean = 50
+grow = 1
+exp = 0
+reached_level = False
 
 #终端原始流捕获（只在小游戏/宠物期间开启）
 _cap = None
@@ -83,7 +86,7 @@ def end_capture():
 
 #定义函数
 def init():
-    global crazy_n,is_crazy,last_say,say_list,happy,satiety,clean
+    global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list,grow,exp,reached_level
     crazy_n = 0
     is_crazy = False
     last_say = []
@@ -91,21 +94,29 @@ def init():
     happy = 50
     satiety = 50
     clean = 50
+    grow = 1
+    exp = 0
+    reached_level = False
 
-def char_print(text,end = ''):
-    '''逐字输出，默认不换行，end里写结尾的输出内容'''
-    if BUSY_A[4] in text:
-        for t in text:
-            if t == " ":
-                time.sleep(1)
-            else:
-                print(t, end='', flush=True)
-                time.sleep(0.05)
-        return None
-    for t in text:
-        print(t, end='', flush=True)
-        time.sleep(0.05)
-    print(end, end='', flush=True)
+def char_print(text:str):
+    '''逐字输出，默认不换行'''
+    jump_n = 0
+    esc_s = []
+    esc_e = []
+    for i in re.finditer(r"\033\[[0-9;]*m",text):
+        esc_s.append(i.start())
+        esc_e.append(i.end())
+    for index,t in enumerate(text):
+        if not jump_n > 0:
+            if index in esc_s:
+                esc = text[index:esc_e[esc_s.index(index)]]
+                print(esc,end="",flush=True)
+                jump_n = len(esc)-1
+                continue
+            print(t, end='', flush=True)
+            time.sleep(0.05)
+        else:
+            jump_n -= 1
 
 def note(user_text,ai_text):
     '''只更新 last_say，不入 say_list'''
@@ -353,27 +364,87 @@ def make_png():
     except:
         return "图片生成失败❌"
 
+def fry_fish(h,s,c,g):
+    '''配套电子宠物功能的游戏'''
+    #-----鱼被炸了,所以数值重置-----
+    global happy,satiety,clean,grow,exp,reached_level
+    happy = 50
+    satiety = 50
+    clean = 50
+    grow = 1
+    exp = 0
+    reached_level = False
+    #-----结束-----
+    score = 0
+    s = 0
+    char_print(f"\033[94m{'='*5}开始做炸鱼喽{'='*5}\033[0m\n")
+    char_print("\033[93m正在分析小鱼质量……🔍\033[0m")
+    time.sleep(1)
+    print("\033[92m\r分析完成✅            \033[0m")
+    for i in range(2):
+        a = {1:"正面",2:"反面"}
+        char_print(f"\033[94m开始烹饪{a[i+1]}(回车结束,3~6秒合适):\033[0m")
+        start = time.time()
+        input("")
+        end = time.time()
+        spending_time = int(end-start)
+        if spending_time < 3:
+            char_print("\033[93m啊哦!还没熟!\033[0m\n")
+            s += 5
+        if spending_time >= 3 and spending_time <= 6:
+            char_print("\033[92m真棒!刚刚好!\033[0m\n")
+            s += 10
+        if spending_time > 6:
+            char_print("\033[93m不好!炸糊了!\033[0m\n")
+            s += 5
+    for i in range(3):
+        a = {1:"盐",2:"胡椒",3:"辣椒粉"}
+        b = {1:"2~3",2:"1~3",3:"1~2"}
+        char_print(f"\033[94m加{a[i+1]}(回车结束,{b[i+1]}秒):\033[0m")
+        start = time.time()
+        input("")
+        end = time.time()
+        spending_time = int(end-start)
+        time_list = list(map(int,b[i+1].split("~")))
+        if spending_time < time_list[0]:
+            char_print("\033[93m啊哦!加少了!\033[0m\n")
+            s += 5
+        if spending_time >= time_list[0] and spending_time <= time_list[1]:
+            char_print("\033[92m真棒!刚刚好!\033[0m\n")
+            s += 10
+        if spending_time > time_list[1]:
+            char_print("\033[93m不好!加多了!\033[0m\n")
+            s += 5
+    score = min(100,int((h+s+c+g*3)/4)*s)
+    char_print(f"\033[92m最终得分:{score}!\033[0m\n")
+
 def virtual_pet(trigger="宠物"):
     '''电子宠物函数'''
-    global happy,satiety,clean
-    pet_says = {"good":["好开心！😀","嗝！真满足，好喜欢主人！","我爱洗澡，鳞片好好👍"],"not bad":["心情不错！","五分饱！活到老！","一点水草，无伤大雅😊"],"bad":["不开心到吐泡🫧","好饿啊！快成鱼骨头了🦴！","一身水草，讨厌🌿！"]}
+    global happy,satiety,clean,grow,exp,reached_level
+    pet_says = {"good":["好开心！😀","嗝！真满足，好喜欢主人！","我爱洗澡，鳞片好好👍"],
+                "not bad":["心情不错！","五分饱！活到老！","一点水草，无伤大雅😊"],
+                "bad":["不开心到吐泡🫧","好饿啊！快成鱼骨头了🦴！","一身水草，讨厌🌿！"]}
     display_lines = [
         f"{'='*5}电子宠物模式{'='*5}",
         f"快乐值:{happy}/100",
         f"饱食度:{satiety}/100",
         f"清洁度:{clean}/100",
+        f"经验:{exp}/100",
+        f"等级:{grow}{"(已达到食用标准)" if reached_level else ""}",
         "🐟:你好呀！我叫小鱼！",
         "="*22,
-        "(1玩耍,2喂食,3洗澡,exit退出):",
+        "(1玩耍,2喂食,3洗澡,exit退出):"if not reached_level else "(1玩耍,2喂食,3洗澡,4油炸,exit退出):",
     ]
     char_print(f"\033[94m{'='*5}电子宠物模式{'='*5}\n")
     char_print(f"快乐值:{happy}/100\n")
     char_print(f"饱食度:{satiety}/100\n")
     char_print(f"清洁度:{clean}/100\n")
-    char_print("\033[93m🐟:你好呀！我叫小鱼！\033[94m\n")
-    char_print(f"{'='*22}\n")
-    char_print("(1玩耍,2喂食,3洗澡,exit退出):\033[0m")
-    record(trigger,f"进入电子宠物模式｜快乐{happy} 饱食{satiety} 清洁{clean}")
+    char_print(f"经验:{exp}/100\n")
+    char_print(f"等级:{grow}{"(已达到食用标准)" if reached_level else ""}\n")
+    char_print("\033[93m🐟:你好呀！我叫小鱼！\033[0m\n")
+    char_print(f"\033[94m{'='*22}\033[0m\n")
+    char_print("\033[94m(1玩耍,2喂食,3洗澡,exit退出):\033[0m"if not reached_level else "\033[94m(1玩耍,2喂食,3洗澡,4油炸,exit退出):\033[0m")
+    record(trigger,f"进入电子宠物模式｜快乐{happy} 饱食{satiety} 清洁{clean} 经验{exp} 等级{grow}")
     a = input("")
     if a == "1":
         happy += max(3,clean // 10)
@@ -385,6 +456,10 @@ def virtual_pet(trigger="宠物"):
     elif a == "3":
         clean += random.randint(8,12)
         satiety -= random.randint(1,3)
+    elif a == "4" and reached_level:
+        print("\n")
+        fry_fish(happy,satiety,clean,grow)
+        return None
     elif a == "exit":
         if happy > 49 and clean > 49 and satiety > 49:
             bye = "🐟:Good——bye!!"
@@ -399,9 +474,16 @@ def virtual_pet(trigger="宠物"):
     happy -= random.randint(2,3)
     satiety -= random.randint(1,2)
     clean -= random.randint(1,2)
+    exp += int(max(0,(happy+satiety+clean)/3-45))
     happy = max(0,min(100,happy))
     satiety = max(0,min(100,satiety))
     clean = max(0,min(100,clean))
+    if exp >= 100:
+        exp = 0
+        grow += 1
+    if grow >= 3:
+        reached_level = True
+
     while True:
         clear_display_lines(display_lines[:-1] + [display_lines[-1] + a])
         num = random.randint(1,3)
@@ -431,18 +513,22 @@ def virtual_pet(trigger="宠物"):
             f"快乐值:{happy}/100",
             f"饱食度:{satiety}/100",
             f"清洁度:{clean}/100",
+            f"经验:{exp}/100",
+            f"等级:{grow}{"(已达到食用标准)" if reached_level else ""}",
             f"🐟:{say}",
             "="*22,
-            "(1玩耍,2喂食,3洗澡,exit退出):",
+            "(1玩耍,2喂食,3洗澡,exit退出):"if not reached_level else "(1玩耍,2喂食,3洗澡,4油炸,exit退出):",
         ]
         print(f"\033[94m{'='*5}电子宠物模式{'='*5}")
         print(f"快乐值:{happy}/100")
         print(f"饱食度:{satiety}/100")
         print(f"清洁度:{clean}/100")
-        print(f"\033[93m🐟:{say}\033[94m")
-        print(f"{'='*22}")
-        print("(1玩耍,2喂食,3洗澡,exit退出):\033[0m",end="",flush=True)
-        record(a,f"🐟:{say}｜快乐{happy} 饱食{satiety} 清洁{clean}")
+        print(f"经验:{exp}/100")
+        print(f"等级:{grow}{"(已达到食用标准)" if reached_level else ""}")
+        print(f"\033[93m🐟:{say}\033[0m")
+        print(f"\033[94m{'='*22}\033[0m")
+        print("\033[94m(1玩耍,2喂食,3洗澡,exit退出):\033[0m"if not reached_level else "\033[94m(1玩耍,2喂食,3洗澡,4油炸,exit退出):\033[0m",end="",flush=True)
+        record(a,f"🐟:{say}｜快乐{happy} 饱食{satiety} 清洁{clean} 经验{exp} 等级{grow}")
         a = input("")
         if a == "1":
             happy += max(3,clean // 10)
@@ -454,6 +540,10 @@ def virtual_pet(trigger="宠物"):
         elif a == "3":
             clean += random.randint(8,12)
             satiety -= random.randint(1,3)
+        elif a == "4" and reached_level:
+            print("\n")
+            fry_fish(happy,satiety,clean,grow)
+            return None
         elif a == "exit":
             if happy > 49 and clean > 49 and satiety > 49:
                 bye = "🐟:Good——bye!!"
@@ -468,9 +558,15 @@ def virtual_pet(trigger="宠物"):
         happy -= random.randint(1,2)
         satiety -= random.randint(0,1)
         clean -= random.randint(0,1)
+        exp += int(max(0,(happy+satiety+clean)/3-25))
         happy = max(0,min(100,happy))
         satiety = max(0,min(100,satiety))
         clean = max(0,min(100,clean))
+        if exp >= 100:
+            exp = 0
+            grow += 1
+        if grow >= 3:
+            reached_level = True
 
 def can_ast(code):
     '''检测输入是否是一个算式'''
@@ -486,7 +582,7 @@ def can_ast(code):
 def save():
     char_print("\033[94m输入存档名称:\033[0m")
     name = input("")
-    global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list
+    global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list,grow,exp,reached_level
     data = {
         "crazy_n":crazy_n,
         "is_crazy":is_crazy,
@@ -695,8 +791,6 @@ def play_math_challenge(trigger="速算挑战"):
                 is_right = True
             else:
                 is_right = False
-
-            
 
         else:
             do_it = False
