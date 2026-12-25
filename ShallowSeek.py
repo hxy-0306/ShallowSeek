@@ -58,12 +58,10 @@ class _Tee:
     def __getattr__(self, name):
         return getattr(self._t, name)
 
-#Linux 终端/管道的编码不一定是 UTF-8，直接输出 emoji 会抛 UnicodeEncodeError，这里降级为替换字符
 try:
-    sys.stdout.reconfigure(errors="replace")
-except (AttributeError, ValueError):
-    pass
-
+    sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+except:
+    print("出了问题")
 sys.stdout = _Tee(sys.stdout)
 
 _orig_input = builtins.input
@@ -217,7 +215,11 @@ def check_version():
     char_print("\033[94m🤖:正在检查中……🔍\n\033[0m")
     url = "https://shallowseek.netlify.app/version"
     can_update = False
-    response = requests.get(url)
+    try:
+        response = requests.get(url,timeout=3)
+    except:
+        char_print("\033[91m🤖:访问失败，请稍后重试❌\033[0m\n")
+        return None
     if response.status_code == 200:
         try:
             c_date = json.loads(response.text)
@@ -240,7 +242,7 @@ def check_version():
     else:
         char_print("\033[91m🤖:访问失败，请稍后重试❌\033[0m\n")
 
-def answer(question):
+def answer(question:str):
     '''shallowseek的主要回答函数'''
     global is_crazy
     if "速算" in question or "挑战" in question or "数学" in question:
@@ -324,7 +326,7 @@ def answer(question):
                 return f"刚才你问：“{last_say[0]}”，我回答：“{last_say[1]}”"
             else:
                 return "我们还什么都没聊呢🧐"
-        if can_ast(question):
+        if is_ast(question):
             return pysum(question)
         if re.search(r"^\s*$",question):
             return random.choice(Q_A["not have"])
@@ -352,8 +354,7 @@ def make_png():
         img = Image.new('RGB', (400, 355), 'black')
         draw = ImageDraw.Draw(img)
 
-        text = """    哈哈哈！开个玩笑！
-        这张图片没有任何内容！""" 
+        text = """哈哈哈！开个玩笑！\n这张图片没有任何内容！""" 
         try:
             font_path = os.path.join(sys._MEIPASS,"font.ttf")
         except:
@@ -366,23 +367,17 @@ def make_png():
         draw.text((x, y), text, fill='white', font=font)
 
         img.save('图片.png')
-        return f"已生成：图片.png，位置:{path}\\图片.png"
+        char_print(f"已生成：图片.png，位置:{path}\\图片.png")
+        return None
     except:
-        return "图片生成失败❌"
+        char_print("图片生成失败❌")
+        return None
 
 def fry_fish(h,s,c,g):
     '''配套电子宠物功能的游戏'''
-    #-----鱼被炸了,所以数值重置-----
     global happy,satiety,clean,grow,exp,reached_level
-    happy = 50
-    satiety = 50
-    clean = 50
-    grow = 1
-    exp = 0
-    reached_level = False
-    #-----结束-----
     score = 0
-    s = 0
+    s_ed = 0
     char_print(f"\033[94m{'='*5}开始做炸鱼喽{'='*5}\033[0m\n")
     char_print("\033[93m正在分析小鱼质量……🔍\033[0m")
     time.sleep(1)
@@ -396,13 +391,13 @@ def fry_fish(h,s,c,g):
         spending_time = int(end-start)
         if spending_time < 3:
             char_print("\033[93m啊哦!还没熟!\033[0m\n")
-            s += 5
+            s_ed += 5
         if spending_time >= 3 and spending_time <= 6:
             char_print("\033[92m真棒!刚刚好!\033[0m\n")
-            s += 10
+            s_ed += 10
         if spending_time > 6:
             char_print("\033[93m不好!炸糊了!\033[0m\n")
-            s += 5
+            s_ed+= 5
     for i in range(3):
         a = {1:"盐",2:"胡椒",3:"辣椒粉"}
         b = {1:"2~3",2:"1~3",3:"1~2"}
@@ -414,15 +409,23 @@ def fry_fish(h,s,c,g):
         time_list = list(map(int,b[i+1].split("~")))
         if spending_time < time_list[0]:
             char_print("\033[93m啊哦!加少了!\033[0m\n")
-            s += 5
+            s_ed += 5
         if spending_time >= time_list[0] and spending_time <= time_list[1]:
             char_print("\033[92m真棒!刚刚好!\033[0m\n")
-            s += 10
+            s_ed += 10
         if spending_time > time_list[1]:
             char_print("\033[93m不好!加多了!\033[0m\n")
-            s += 5
-    score = min(100,int((h+s+c+g*3)/4)*s)
+            s_ed += 5
+    score = min(100,int((h+c+g+s+s_ed*2)/6))
     char_print(f"\033[92m最终得分:{score}!\033[0m\n")
+    #-----鱼被炸了,所以数值重置-----
+    happy = 50
+    satiety = 50
+    clean = 50
+    grow = 1
+    exp = 0
+    reached_level = False
+    #-----结束-----
 
 def virtual_pet(trigger="宠物"):
     '''电子宠物函数'''
@@ -489,6 +492,8 @@ def virtual_pet(trigger="宠物"):
         grow += 1
     if grow >= 3:
         reached_level = True
+    if grow > 15:
+        grow = 15
 
     while True:
         clear_display_lines(display_lines[:-1] + [display_lines[-1] + a])
@@ -573,8 +578,10 @@ def virtual_pet(trigger="宠物"):
             grow += 1
         if grow >= 3:
             reached_level = True
+        if grow > 15:
+            grow = 15
 
-def can_ast(code):
+def is_ast(code):
     '''检测输入是否是一个算式'''
     try:
         tree = ast.parse(code,mode="eval")
@@ -586,7 +593,7 @@ def can_ast(code):
     return True
 
 def save():
-    char_print("\033[94m输入存档名称:\033[0m")
+    char_print("\033[94m输入存档名称(请选择一个符合系统命名规则的名字):\033[0m")
     name = input("")
     global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list,grow,exp,reached_level
     data = {
@@ -596,7 +603,10 @@ def save():
         "happy":happy,
         "satiety":satiety,
         "clean":clean,
-        "say_list":say_list
+        "say_list":say_list,
+        "grow":grow,
+        "exp":exp,
+        "reached_level":reached_level
     }
     try:
         with open(f"{name}.json","w",encoding="utf-8") as file:
@@ -606,12 +616,12 @@ def save():
         char_print("\033[94m存档失败!\033[0m\n")
 
 def load():
-    global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list
+    global crazy_n,is_crazy,last_say,happy,satiety,clean,say_list,grow,exp,reached_level
     char_print("\033[94m输入存档名称:\033[0m")
     name = input("")
     if os.path.exists(f"{name}.json"):
         with open(f"{name}.json","r",encoding="utf-8") as file:
-            data = json.load(file)
+            data:dict = json.load(file)
             crazy_n = data.get("crazy_n",crazy_n)
             is_crazy = data.get("is_crazy",is_crazy)
             last_say = data.get("last_say",last_say)
@@ -619,10 +629,12 @@ def load():
             satiety = data.get("satiety",satiety)
             clean = data.get("clean",clean)
             say_list = data.get("say_list",say_list)
+            grow = data.get("grow",grow)
+            exp = data.get("exp",exp)
+            reached_level = data.get("reached_level",reached_level)
         if os.name == "nt":
-            subprocess.run("cls", shell=True)
+            subprocess.run("cls",shell=True)
         else:
-            #不依赖外部 clear 命令（精简系统可能没有，且无 TERM 时会报错）
             sys.stdout.write("\033[2J\033[H")
             sys.stdout.flush()
         for i in say_list:
@@ -653,8 +665,8 @@ def play_rqs(trigger="石头剪刀布"):
     c_not_win = 0
     p_not_win = 0
     think_over()
-    char_print("\033[94m🤖:好嘞，石头剪刀布游戏开始!\n")
-    record(trigger,"好嘞，石头剪刀布游戏开始!")
+    char_print("\033[94m🤖:好嘞，石头剪刀布游戏开始!(exit退出)\n\033[0m")
+    record(trigger,"好嘞，石头剪刀布游戏开始!(exit退出)")
     while True:
         random_choice=random.randint(0,2)
 
@@ -665,13 +677,17 @@ def play_rqs(trigger="石头剪刀布"):
         else:
             computer_choice='布'
 
-        char_print('\033[94m   你出石头、剪刀还是布？')
+        char_print('\033[94m   你出石头、剪刀还是布？\033[0m')
         user_choice=input('')
-        while user_choice!='石头'and user_choice!='剪刀'and user_choice!='布':
-            char_print('   请重新输入！你出石头、剪刀还是布？')
-            user_choice=input('')
+        if not (user_choice == "exit"):
+            while user_choice!='石头'and user_choice!='剪刀'and user_choice!='布':
+                char_print('\033[94m   请重新输入！你出石头、剪刀还是布？\033[0m')
+                user_choice=input('')
+        else:
+            char_print("\033[94m   OK!不丸辣!拜拜!👋\033[0m\n")
+            break
 
-        char_print(f'   你出：{user_choice},我出：{computer_choice}\n')
+        char_print(f'\033[94m   你出：{user_choice},我出：{computer_choice}\n\033[0m')
         time.sleep(1)
 
         if computer_choice==user_choice:
@@ -695,10 +711,10 @@ def play_rqs(trigger="石头剪刀布"):
 
         if winner=='平局':
             record(user_choice,f'你出{user_choice}，我出{computer_choice}，本轮为平局')
-            char_print('   本轮为平局\033[0m\n')
+            char_print('\033[94m   本轮为平局\033[0m\n')
         else :
             record(user_choice,f'你出{user_choice}，我出{computer_choice}，本轮{winner}赢了')
-            char_print(f'   本轮{winner}赢了👍\033[0m\n')
+            char_print(f'\033[94m   本轮{winner}赢了👍\033[0m\n')
         if c_not_win == 3:
             char_print("嘤嘤嘤😥，连输了三把，不玩了(╯°□°)╯︵ ┻━┻！\n")
             record("石头剪刀布","嘤嘤嘤😥，连输了三把，不玩了(╯°□°)╯︵ ┻━┻！")
@@ -706,13 +722,6 @@ def play_rqs(trigger="石头剪刀布"):
         if p_not_win == 3:
             char_print("Sorry，连赢了你3把，请不要生气哦😏\n")
             record("石头剪刀布","Sorry，连赢了你3把，请不要生气哦😏")
-            break
-        char_print("   还玩吗？")
-        a = input("")
-
-        if "不" in a:
-            record(a,"ok！如你所愿😀")
-            print("ok！如你所愿😀")
             break
 
 def play_guess_n(trigger="猜数字"):
@@ -766,14 +775,13 @@ def play_math_challenge(trigger="速算挑战"):
         #生成算式
         t = f"{random.randint(2,20)}{random.choice(s)}{random.randint(2,20)}"
         right_answer = eval(t)
-        c = eval(t)
-        d = int(eval(t))
-        if c == d:
+        if "/" in t and right_answer == int(right_answer):
             right_answer = int(right_answer)
-        if "-" in str(right_answer) or "." in str(right_answer):
-            while  "-" in str(right_answer) or "." in str(right_answer):
-                t = f"{random.randint(2,20)}{random.choice(s)}{random.randint(2,20)}"
-                right_answer = eval(t)
+        while  "-" in str(right_answer) or "." in str(right_answer):
+            t = f"{random.randint(2,20)}{random.choice(s)}{random.randint(2,20)}"
+            right_answer = eval(t)
+            if "/" in t and right_answer == int(right_answer):
+                right_answer = int(right_answer)
         #出题
         char_print(f"   算式'{t}=?'的结果:\033[0m")
         print("\033[94m",end="",flush=True)
@@ -840,7 +848,7 @@ def play_math_challenge(trigger="速算挑战"):
 
 #AI发疯函数
 def become_crazy():
-    '''模拟AI的“发疯”行为'''
+    '''模拟AI的"发疯"行为'''
     global is_crazy
     global crazy_n
     if crazy_n > 9 or random.randint(1,100) < 11:
@@ -906,6 +914,6 @@ def run():
         think_over()
         char_print(f"\033[{color}m🤖:{a}\033[0m\n")
 
-#主程序
+#运行主程序
 if __name__ == "__main__":
     run()
