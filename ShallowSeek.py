@@ -1,3 +1,5 @@
+#发布前记得改版本,改日期!!
+
 #导入模块
 import re
 import os
@@ -23,8 +25,8 @@ from PIL import Image, ImageDraw, ImageFont
 #定义变量
 crazy_n = 0
 is_crazy = False
-v = 1.8
-date = "2026-12-12"
+v = 1.9
+date = "2026-12-26"
 last_say = []
 say_list = []
 allowed = (ast.Expression, #表示算式
